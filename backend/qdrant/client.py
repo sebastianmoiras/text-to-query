@@ -18,8 +18,15 @@ vectors_config = models.VectorParams(size=EMBEDDING_SIZE, distance=models.Distan
 
 if not client.collection_exists(COLLECTION_NAME):
     client.create_collection(collection_name=COLLECTION_NAME, vectors_config=vectors_config)
-elif client.get_collection(COLLECTION_NAME).config.params.vectors.size != EMBEDDING_SIZE:
-    # leftover collection from the bge-m3 attempt (1024-dim) has to be recreated for e5-small (384-dim)
-    client.delete_collection(COLLECTION_NAME)
-    client.create_collection(collection_name=COLLECTION_NAME, vectors_config=vectors_config)
 
+hits = client.query_points(
+    collection_name=COLLECTION_NAME,
+    query=models.Document(
+        text="profit kita di 2023 berapa?",
+        model=EMBEDDING_MODEL
+    ),
+    limit=3,
+).points
+
+for hit in hits:
+    print(hit.payload, "score:", hit.score)
