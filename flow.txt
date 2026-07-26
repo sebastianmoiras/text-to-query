@@ -1,17 +1,20 @@
 Buat backend
 - Agentic Text TO Sql
 
-- endpoint yang ambil prompt
-- Fewshot similarity
-- LLM HIT
-- generate query
-- hit db
+- endpoint yang ambil prompt ✅
+- Fewshot similarity ✅
+- LLM HIT ✅
+- generate query ✅
+- hit db (retry kalo gagal, 3x) -> belum retry
+- insight
+- visualization
 improve
 - initialize resources ketika backend up
 - cek index/collection apakah sudah ada di QDRANT / belum?
+- try except
 
-- Fitur lain (input data training, background process trigger to view, history, dictionary)
+- Fitur lain (input data training, debug, return seluruhnya (query,fewshot,data,insight,viz), history, dictionary)
 
 ------------------------
 
-Frontend
+Frontend (kalo agentic, mau coba buat graph yang visualisasi pergerakan agent)
