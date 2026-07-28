@@ -5,13 +5,14 @@ Buat backend
 - Fewshot similarity ✅
 - LLM HIT ✅
 - generate query ✅
-- hit db (retry kalo gagal, 3x) -> belum retry
+- hit db (retry kalo gagal, 3x) ✅
 - insight
 - visualization
 improve
 - initialize resources ketika backend up
 - cek index/collection apakah sudah ada di QDRANT / belum?
 - try except
+- tambah error handling buat beberapa case query gagal (misal emang salah query atau apapun itu)
 
 - Fitur lain (input data training, debug, return seluruhnya (query,fewshot,data,insight,viz), history, dictionary)
 
