@@ -1,27 +1,44 @@
+import logging
+
 from backend.db.db_client import Database
 from backend.engine.exceptions import (
     ColumnNotFoundError,
     InvalidQueryError,
     MaxRetriesExceededError,
+    QueryExecutionError,
     QuerySyntaxError,
+    QueryTimeoutError,
     TableNotFoundError,
 )
-from backend.engine.query_executor import run_query
+from backend.engine.query_executor import clean_sql, run_query
 from backend.llm.llm_client import LLM
-from backend.prompt.prompts import PromptHandler
+from backend.prompt.prompts import PromptHandler, format_question
 
-RETRIABLE_ERRORS = (InvalidQueryError, QuerySyntaxError, TableNotFoundError, ColumnNotFoundError)
+logger = logging.getLogger(__name__)
+
+RETRIABLE_ERRORS = (
+    InvalidQueryError,
+    QuerySyntaxError,
+    TableNotFoundError,
+    ColumnNotFoundError,
+    QueryExecutionError,
+    QueryTimeoutError,
+)
 
 
-def retrieval(question, fewshot, max_attempts: int = 3) -> list[dict]:
+def retrieval(messages, fewshot, max_attempts: int = 3) -> dict:
+    """Generate SQL, run it, and feed database errors back to the LLM (max_attempts times).
 
-    cls_llm = LLM()
-    llm = cls_llm.get_llm()
+    Returns {"sql": str, "rows": list[dict], "truncated": bool}.
+    """
+    llm = LLM().get_llm()
 
-    cls_db = Database()
-    schema = cls_db.get_schema()
+    db = Database()
+    schema = db.get_schema()
+    schema_name = db.schema_name
 
     prompt_handler = PromptHandler()
+    question = format_question(messages)
 
     previous_query = None
     error_message = None
@@ -34,24 +51,28 @@ def retrieval(question, fewshot, max_attempts: int = 3) -> list[dict]:
                 schema=schema,
                 previous_query=previous_query,
                 error_message=error_message,
+                schema_name=schema_name,
             )
         else:
             prompt = prompt_handler.generate_query_prompt(
                 question=question,
                 fewshot=fewshot,
                 schema=schema,
+                schema_name=schema_name,
             )
 
-        response = llm.invoke(prompt)
-        sql = response.content
-        print(sql)
+        sql = clean_sql(llm.invoke(prompt).content)
+        logger.info("Attempt %d SQL: %s", attempt, sql)
 
         try:
-            return run_query(sql)
+            rows, truncated = run_query(sql)
+            return {"sql": sql, "rows": rows, "truncated": truncated}
         except RETRIABLE_ERRORS as e:
             previous_query = sql
             error_message = str(e)
+            logger.warning("Attempt %d failed: %s", attempt, error_message)
             if attempt == max_attempts:
                 raise MaxRetriesExceededError(
-                    f"Query masih gagal setelah {max_attempts} percobaan. Error terakhir: {error_message}"
+                    f"Query masih gagal setelah {max_attempts} percobaan. Error terakhir: {error_message}",
+                    sql=sql,
                 ) from e
