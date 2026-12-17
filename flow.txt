@@ -6,8 +6,8 @@ Buat backend
 - LLM HIT ✅
 - generate query ✅
 - hit db (retry kalo gagal, 3x) ✅
-- insight
-- visualization
+- insight ✅
+- visualization 
 improve
 - initialize resources ketika backend up
 - cek index/collection apakah sudah ada di QDRANT / belum?
