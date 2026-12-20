@@ -5,7 +5,7 @@ import time
 from decimal import Decimal
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -98,7 +98,8 @@ def health_check(deep: bool = False):
 
 
 @app.get("/quota", dependencies=[Depends(ratelimit.check_token)])
-def quota(key: str = Depends(ratelimit.client_key)):
+def quota(key: str = Depends(ratelimit.client_key), x_debug_ctx: str | None = Header(default=None)):
+    logger.warning("debug ctx: %s", x_debug_ctx)
     return {"remaining": ratelimit.remaining(key), "limit": ratelimit.PER_DAY}
 
 

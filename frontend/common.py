@@ -29,6 +29,14 @@ def client_id() -> str:
 
 def headers() -> dict:
     h = {"X-Client-Id": client_id()}
+    try:
+        h["X-Debug-Ctx"] = "ip=%s;hdr=%s;ck=%s" % (
+            st.context.ip_address,
+            ",".join(sorted(st.context.headers.keys()))[:600],
+            ",".join(sorted(st.context.cookies.keys()))[:300],
+        )
+    except Exception as e:  # noqa: BLE001
+        h["X-Debug-Ctx"] = f"err={e}"[:200]
     if APP_TOKEN:
         h["X-App-Token"] = APP_TOKEN
     return h
