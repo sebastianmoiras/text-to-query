@@ -1,7 +1,7 @@
 """Daily question limits for the public demo, stored in Supabase (see supabase/ratelimit.sql).
 
 The frontend calls this API from Streamlit's servers, so the backend never sees the visitor's
-own IP: the frontend sends it in X-Client-Id. Two limits apply:
+own IP: the frontend sends a random visitor id kept in the browser in X-Client-Id. Two limits apply:
 - RATE_LIMIT_PER_DAY questions per visitor (default 3)
 - RATE_LIMIT_GLOBAL_PER_DAY questions for everyone together (default 300), a hard cost cap
   that also holds if someone calls the API directly with made-up client ids.
@@ -48,7 +48,6 @@ def check_token(x_app_token: str | None = Header(default=None)) -> None:
 
 def client_key(x_client_id: str | None = Header(default=None)) -> str:
     client_id = (x_client_id or "").strip()[:200]
-    logger.warning("ratelimit client kind=%s detail=%s", client_id.split(":", 1)[0], client_id[:40])
     if not client_id:
         raise HTTPException(status_code=400, detail="X-Client-Id header is required.")
     return _hash(client_id)

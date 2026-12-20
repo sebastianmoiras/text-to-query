@@ -12,16 +12,41 @@ REQUEST_TIMEOUT = 120
 MAX_HISTORY = 10
 
 
-def client_id() -> str:
-    """Who is asking, so the backend can apply the per-visitor daily limit.
+# A random id kept in the visitor's browser (localStorage), so a refresh or a new tab doesn't reset
+# their daily question count. On Streamlit Cloud the server can't see visitors' real IPs.
+_VISITOR_JS = """
+export default function(component) {
+    const { setStateValue } = component;
+    let id = null;
+    try {
+        id = window.localStorage.getItem("t2s_visitor_id");
+        if (!id) {
+            id = crypto.randomUUID();
+            window.localStorage.setItem("t2s_visitor_id", id);
+        }
+    } catch (e) {
+        id = null;
+    }
+    if (id) setStateValue("visitor", id);
+}
+"""
+_visitor_component = st.components.v2.component("t2s_visitor_id", js=_VISITOR_JS)
 
-    The backend only sees Streamlit's servers, so we pass the visitor's IP along. A random
-    per-session id is the fallback when no IP is available (e.g. running locally).
-    """
-    forwarded = st.context.headers.get("X-Forwarded-For", "")
-    ip = forwarded.split(",")[0].strip() or (st.context.ip_address or "")
-    if ip:
-        return f"ip:{ip}"
+
+def ensure_visitor() -> None:
+    """Mount once per run (from app.py): reads the browser's visitor id into the session."""
+    if st.session_state.get("visitor_id"):
+        return
+    result = _visitor_component(key="t2s_visitor", on_visitor_change=lambda: None, height=0)
+    visitor = getattr(result, "visitor", None)
+    if visitor:
+        st.session_state.visitor_id = str(visitor)[:64]
+
+
+def client_id() -> str:
+    """Who is asking, so the backend can apply the per-visitor daily limit."""
+    if st.session_state.get("visitor_id"):
+        return f"visitor:{st.session_state.visitor_id}"
     if "session_client_id" not in st.session_state:
         st.session_state.session_client_id = f"session:{uuid.uuid4()}"
     return st.session_state.session_client_id
@@ -29,14 +54,6 @@ def client_id() -> str:
 
 def headers() -> dict:
     h = {"X-Client-Id": client_id()}
-    try:
-        h["X-Debug-Ctx"] = "ip=%s;hdr=%s;ck=%s" % (
-            st.context.ip_address,
-            ",".join(sorted(st.context.headers.keys()))[:600],
-            ",".join(sorted(st.context.cookies.keys()))[:300],
-        )
-    except Exception as e:  # noqa: BLE001
-        h["X-Debug-Ctx"] = f"err={e}"[:200]
     if APP_TOKEN:
         h["X-App-Token"] = APP_TOKEN
     return h
@@ -73,10 +90,11 @@ def backend_healthy() -> bool:
 # ------------------------------------------------------------------ daily quota
 
 
-def refresh_quota() -> None:
-    status, body = api("GET", "/quota", timeout=15)
+def refresh_quota() -> bool:
+    status, body = api("GET", "/quota", timeout=25)
     if status == 200:
         st.session_state.quota = {"remaining": body.get("remaining"), "limit": body.get("limit")}
+    return status == 200
 
 
 def set_remaining(remaining) -> None:
@@ -90,8 +108,9 @@ def out_of_questions() -> bool:
 
 
 def sidebar_status() -> None:
-    if "quota" not in st.session_state:
-        refresh_quota()
+    who = client_id()
+    if st.session_state.get("quota_for") != who and refresh_quota():
+        st.session_state.quota_for = who
 
     with st.sidebar:
         if backend_healthy():
