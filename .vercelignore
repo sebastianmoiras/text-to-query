@@ -5,3 +5,4 @@ flow.txt
 .env.local
 .env.*
 __pycache__/
+.streamlit/

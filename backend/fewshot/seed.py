@@ -34,7 +34,7 @@ def load_rows(csv_path: Path = CSV_PATH) -> list[dict]:
 def _admin_engine():
     url = os.getenv("SUPABASE_ADMIN_URL") or os.getenv("DATABASE_URL")
     if not url:
-        raise RuntimeError("SUPABASE_ADMIN_URL (atau DATABASE_URL) belum diset di .env")
+        raise RuntimeError("SUPABASE_ADMIN_URL (or DATABASE_URL) is not set in .env")
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     return create_engine(url, connect_args={"sslmode": os.getenv("DB_SSLMODE", "require")})

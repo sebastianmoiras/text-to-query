@@ -10,6 +10,7 @@ def get_insight(prompt, data):
     insight_prompt = PromptHandler().generate_insight_prompt(
         question=question,
         data=data,
+        currency="IDR",
     )
 
     return llm.invoke(insight_prompt).content

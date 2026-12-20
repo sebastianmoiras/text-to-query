@@ -15,7 +15,7 @@ EMBEDDING_DIMENSIONS = 1536
 def _api_key() -> str:
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
-        raise RuntimeError("OPENAI_API_KEY belum diset di environment / .env")
+        raise RuntimeError("OPENAI_API_KEY is not set in the environment / .env")
     return api_key
 
 

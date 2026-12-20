@@ -73,6 +73,6 @@ def retrieval(messages, fewshot, max_attempts: int = 3) -> dict:
             logger.warning("Attempt %d failed: %s", attempt, error_message)
             if attempt == max_attempts:
                 raise MaxRetriesExceededError(
-                    f"Query masih gagal setelah {max_attempts} percobaan. Error terakhir: {error_message}",
+                    f"Query still failing after {max_attempts} attempts. Last error: {error_message}",
                     sql=sql,
                 ) from e

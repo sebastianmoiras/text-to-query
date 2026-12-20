@@ -32,7 +32,9 @@ _BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 _STRING_LITERAL_RE = re.compile(r"'(?:[^']|'')*'")
 _FORBIDDEN_RE = re.compile(
     r"\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|"
-    r"execute|vacuum|merge|pg_sleep|pg_read_file|lo_import|dblink)\b",
+    r"execute|vacuum|merge|pg_sleep|pg_read_file|lo_import|dblink|"
+    # DuckDB (bring-your-own-data mode): no file, URL or extension access
+    r"attach|detach|install|load|pragma|export|import|read_\w+|glob|httpfs|sniff_csv)\b",
     re.IGNORECASE,
 )
 
@@ -49,7 +51,7 @@ def clean_sql(raw: str) -> str:
 def validate_sql(sql: str) -> None:
     """Application-level guard. The read-only transaction below is the real safety net."""
     if not sql:
-        raise InvalidQueryError("Query kosong")
+        raise InvalidQueryError("Empty query")
 
     lowered = sql.lower()
     if not (lowered.startswith("select") or lowered.startswith("with")):
@@ -76,7 +78,7 @@ def _translate_db_error(error: DBAPIError) -> Exception:
         return ColumnNotFoundError(message)
     if pgcode == PG_QUERY_CANCELED:
         return QueryTimeoutError(
-            f"Query melebihi batas waktu {STATEMENT_TIMEOUT_MS // 1000} detik. Buat query lebih sederhana."
+            f"Query exceeded the {STATEMENT_TIMEOUT_MS // 1000}-second time limit. Make the query simpler."
         )
     if pgcode == PG_READ_ONLY_VIOLATION:
         return InvalidQueryError(message)
@@ -123,13 +125,14 @@ def run_query(sql: str) -> tuple[list[dict], bool]:
 
 
 NUMBER_SCALES = [
-    (1_000_000_000_000, "Triliun"),
-    (1_000_000_000, "Miliar"),
-    (1_000_000, "Juta"),
+    (1_000_000_000_000, "trillion"),
+    (1_000_000_000, "billion"),
+    (1_000_000, "million"),
 ]
 
 
-def scale_large_numbers(rows: list[dict]) -> list[dict]:
+def scale_large_numbers(rows: list[dict], currency: str = "IDR") -> list[dict]:
+    """Add helper columns like "amount (IDR billion)" so big amounts are readable in the table."""
     if not rows:
         return rows
 
@@ -145,7 +148,7 @@ def scale_large_numbers(rows: list[dict]) -> list[dict]:
         max_val = max(abs(row[col]) for row in rows)
         for threshold, unit in NUMBER_SCALES:
             if max_val >= threshold:
-                scaled_key = f"{col} (IDR {unit})"
+                scaled_key = f"{col} ({currency} {unit})"
                 for row in rows:
                     row[scaled_key] = round(row[col] / threshold, 2)
                 break

@@ -36,7 +36,7 @@ class Database:
     def _init(self):
         url = os.getenv("DATABASE_URL")
         if not url:
-            raise RuntimeError("DATABASE_URL belum diset di environment / .env")
+            raise RuntimeError("DATABASE_URL is not set in the environment / .env")
 
         # Some providers hand out postgres:// which SQLAlchemy 2.x rejects.
         if url.startswith("postgres://"):
