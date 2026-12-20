@@ -1,6 +1,5 @@
 import logging
 import os
-from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -21,20 +20,8 @@ logger = logging.getLogger("texttosql")
 MAX_QUESTION_CHARS = 1000
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Fill the fewshot collection on a brand-new Qdrant cluster. Never block startup on it.
-    if not os.getenv("VERCEL"):
-        try:
-            from backend.qdrant.seed import seed_if_empty
-
-            seed_if_empty()
-        except Exception:
-            logger.exception("Could not check/seed the Qdrant fewshot collection")
-    yield
-
-
-app = FastAPI(title="Agentic Text-to-SQL", lifespan=lifespan)
+# Fewshot examples live in Postgres (pgvector). Fill them once with: python -m backend.fewshot.seed
+app = FastAPI(title="Agentic Text-to-SQL")
 
 _origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
@@ -76,7 +63,7 @@ def get_data(request: Retrieval):
     if len(last.content) > MAX_QUESTION_CHARS:
         raise HTTPException(status_code=422, detail=f"Pertanyaan terlalu panjang (maks {MAX_QUESTION_CHARS} karakter).")
 
-    # Fewshot is an accuracy boost, not a requirement: if Qdrant is down, keep going without it.
+    # Fewshot is an accuracy boost, not a requirement: if it fails (no embeddings, table not seeded), keep going without it.
     try:
         fewshot_examples = retrieve_fewshot(request.prompt)
     except Exception:

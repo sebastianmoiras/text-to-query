@@ -1,0 +1,7 @@
+frontend/
+supabase/
+flow.txt
+.env
+.env.local
+.env.*
+__pycache__/

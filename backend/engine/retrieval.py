@@ -1,8 +1,10 @@
 import logging
 
-from qdrant_client import models
+from sqlalchemy import text
 
-from backend.qdrant.client import Qdrant
+from backend.db.db_client import Database
+from backend.fewshot.store import FEWSHOT_TABLE, VECTOR_SEARCH_PATH, to_pgvector
+from backend.llm.llm_client import get_embeddings
 
 logger = logging.getLogger(__name__)
 
@@ -13,18 +15,20 @@ def retrieve_fewshot(prompt, k: int = 5) -> list[dict]:
     if not isinstance(question, str) or not question.strip():
         return []
 
-    client, collection_name, embedding_model = Qdrant().get_qdrant_client()
+    embedding = to_pgvector(get_embeddings().embed_query(question))
 
-    points = client.query_points(
-        collection_name=collection_name,
-        query=models.Document(text=question, model=embedding_model),
-        limit=k,
-    ).points
+    with Database().get_engine().connect() as conn:
+        with conn.begin():
+            conn.exec_driver_sql(f"SET LOCAL search_path = {VECTOR_SEARCH_PATH}")
+            rows = conn.execute(
+                text(
+                    f"SELECT input, query FROM {FEWSHOT_TABLE} "
+                    "ORDER BY embedding <=> CAST(:embedding AS vector) LIMIT :k"
+                ),
+                {"embedding": embedding, "k": k},
+            ).all()
 
-    if not points:
-        logger.warning("Qdrant returned no fewshot examples; is the collection seeded?")
+    if not rows:
+        logger.warning("No fewshot examples found; run `python -m backend.fewshot.seed`")
 
-    return [
-        {"input": point.payload["input"], "query": point.payload["query"]}
-        for point in points
-    ]
+    return [{"input": row.input, "query": row.query} for row in rows]
