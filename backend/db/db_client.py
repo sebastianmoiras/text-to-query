@@ -15,12 +15,6 @@ SCHEMA_TTL_SECONDS = 300
 
 
 class Database:
-    """Process-wide singleton: one engine (connection pool) and a cached schema.
-
-    The previous version built a brand-new engine (and pool) on every request,
-    which leaks connections and re-reads the schema from the database each time.
-    """
-
     _instance = None
     _lock = threading.Lock()
 
@@ -38,13 +32,13 @@ class Database:
         if not url:
             raise RuntimeError("DATABASE_URL is not set in the environment / .env")
 
-        # Some providers hand out postgres:// which SQLAlchemy 2.x rejects.
+        # sqlalchemy 2 ga mau postgres://
         if url.startswith("postgres://"):
             url = "postgresql://" + url[len("postgres://"):]
 
         engine_kwargs: dict = {}
         if os.getenv("VERCEL"):
-            # Serverless: no long-lived process, so let the Supabase pooler own the pooling.
+            # serverless, pooling diserahin ke pooler supabase
             engine_kwargs["poolclass"] = NullPool
         else:
             engine_kwargs.update(pool_size=5, max_overflow=5, pool_pre_ping=True, pool_recycle=1800)

@@ -29,7 +29,7 @@ DATASET_MAX_ROWS = 5000
 DATASET_TTL_SECONDS = 600
 
 
-# Fewshot examples live in Postgres (pgvector). Fill them once with: python -m backend.fewshot.seed
+# fewshot di postgres (pgvector), isi sekali: python -m backend.fewshot.seed
 app = FastAPI(title="Agentic Text-to-SQL")
 
 _origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
@@ -107,7 +107,7 @@ def get_data(request: Retrieval, key: str = Depends(ratelimit.client_key)):
     last_question(request.prompt)
     remaining = ratelimit.consume(key)
 
-    # Fewshot is an accuracy boost, not a requirement: if it fails (no embeddings, table not seeded), keep going without it.
+    # fewshot optional, kalo gagal lanjut aja tanpa fewshot
     try:
         fewshot_examples = retrieve_fewshot(request.prompt)
     except Exception:
@@ -146,7 +146,7 @@ def get_data(request: Retrieval, key: str = Depends(ratelimit.client_key)):
     try:
         insight = get_insight(request.prompt, rows)
     except Exception:
-        # The table is still useful even if the summary fails.
+        # insight gagal gpp, tabel tetep dikirim
         logger.exception("Insight generation failed")
         insight = None
 
@@ -160,7 +160,7 @@ def get_data(request: Retrieval, key: str = Depends(ratelimit.client_key)):
     }
 
 
-# ---------------------------------------------------------------- sample dataset (Explore page)
+# === SAMPLE DATASET (explore page) ===
 
 _dataset_cache: dict = {"data": None, "at": 0.0}
 _dataset_lock = threading.Lock()
@@ -176,7 +176,6 @@ def _json_value(value):
 
 @app.get("/dataset")
 def dataset():
-    """The demo's sample tables with their columns and rows, read with the read-only role."""
     with _dataset_lock:
         if _dataset_cache["data"] and time.monotonic() - _dataset_cache["at"] < DATASET_TTL_SECONDS:
             return _dataset_cache["data"]
@@ -203,16 +202,15 @@ def dataset():
         return data
 
 
-# ---------------------------------------------------------------- bring your own data
-# The visitor's tables live in DuckDB inside their Streamlit session. The backend only sees the
-# table names, column types and 3 sample rows per table, writes the SQL, and summarises results.
+# === BRING YOUR OWN DATA ===
+# data user ada di duckdb di session streamlit, backend cuma liat nama tabel, kolom, 3 sample row
 
 
 @app.post("/diy/sql", dependencies=[Depends(ratelimit.check_token)])
 def diy_sql(request: DiySqlRequest, key: str = Depends(ratelimit.client_key)):
     last_question(request.prompt)
     retry = bool(request.previous_sql and request.error)
-    # A question costs one from the quota; the automatic fix-up retries after a DuckDB error don't.
+    # retry abis error duckdb ga ngurangin kuota
     remaining = ratelimit.remaining(key) if retry else ratelimit.consume(key)
 
     prompt = generate_diy_query_prompt(

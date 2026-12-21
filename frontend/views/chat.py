@@ -27,10 +27,9 @@ sidebar_status()
 
 st.title("Text-to-SQL Chat")
 st.caption(
-    "Ask questions about a sample company's finances in plain language. An AI writes the SQL, "
-    "runs it read-only against a PostgreSQL database, and explains the result."
+    "Ask anything about a (dummy) company's finance data. It writes the SQL, runs it, and explains the result."
 )
-st.page_link("views/explore.py", label="Not sure what's in the data? Explore the tables first", icon=":material/table_view:")
+st.page_link("views/explore.py", label="See what's in the data", icon=":material/table_view:")
 
 with st.sidebar:
     st.subheader("Try asking")
@@ -59,7 +58,7 @@ if question and not out_of_questions():
         st.markdown(question)
 
     with st.chat_message("assistant"):
-        with st.spinner("Writing and running the query..."):
+        with st.spinner("Thinking..."):
             status_code, result = api("POST", "/retrieval", json={"prompt": history_payload(messages)})
 
         if status_code == 429:
@@ -81,6 +80,6 @@ if question and not out_of_questions():
 
         render_assistant(reply, f"sample_{len(messages)}")
 
-    # Failed turns stay visible in the UI; history_payload() keeps them out of the LLM context.
+    # jawaban error tetep keliatan tapi ga dikirim ke llm
     messages.append(reply)
     st.rerun()

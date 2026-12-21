@@ -7,12 +7,6 @@ MAX_INSIGHT_ROWS = 50
 
 
 def format_question(messages) -> str:
-    """Turn the chat into one question string for the LLM.
-
-    The old code interpolated the raw list of Message objects, which also dragged every
-    previous result table into the prompt. Here only the text of earlier turns is kept
-    (tables are dropped), so follow-up questions still work without bloating the prompt.
-    """
     *history, last = messages
     current = last.content if isinstance(last.content, str) else str(last.content)
 
@@ -164,7 +158,6 @@ def _diy_tables_block(tables) -> str:
 
 
 def generate_diy_query_prompt(question, tables, previous_query=None, error_message=None) -> str:
-    """Prompt for data the visitor uploaded. It runs in DuckDB in their browser session, with no fewshot."""
     prompt = f"""You are an expert SQL analyst. Convert the user's question into a single, correct DuckDB SQL query
 over the tables below. The user uploaded these tables themselves. Today is {datetime.now():%Y-%m-%d}.
 

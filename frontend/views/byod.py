@@ -1,6 +1,3 @@
-"""Bring your own data: the visitor's files are loaded into an in-memory DuckDB that lives only in
-their session. The backend writes the SQL from table names, column types and 3 sample rows per
-table; the query itself runs here, so the data is never stored anywhere."""
 import io
 import json
 import os
@@ -29,7 +26,7 @@ MAX_TABLES = 30
 MAX_COLUMNS = 100
 MAX_RESULT_ROWS = 500
 QUERY_TIMEOUT_S = 15
-MAX_FIX_ATTEMPTS = 2  # extra tries after a failed query; these don't use up the daily quota
+MAX_FIX_ATTEMPTS = 2  # retry kalo query error, ga ngurangin kuota
 
 KEY = "messages_diy"
 if KEY not in st.session_state:
@@ -39,12 +36,12 @@ sidebar_status()
 
 st.title("Bring your own data")
 st.caption(
-    "Upload CSV, Excel or SQLite files and ask questions about them. Every file (or Excel sheet, or "
-    "SQLite table) becomes a table you can query together."
+    "Upload your own CSV, Excel or SQLite file and ask questions about it. "
+    "Each file / sheet / table becomes one table."
 )
 
 
-# ------------------------------------------------------------------ loading files
+# === LOAD FILE ===
 
 
 def table_name(raw: str, taken: set[str]) -> str:
@@ -91,7 +88,7 @@ def read_sqlite(data: bytes) -> dict[str, pd.DataFrame]:
 
 
 def frames_from_file(name: str, data) -> dict[str, pd.DataFrame]:
-    if isinstance(data, pd.DataFrame):  # already loaded (the sample data)
+    if isinstance(data, pd.DataFrame):  # sample data, udah dataframe
         return {name: data}
     stem, ext = os.path.splitext(name)
     ext = ext.lower()
@@ -109,14 +106,13 @@ def frames_from_file(name: str, data) -> dict[str, pd.DataFrame]:
 
 
 def build_database(sources: list[tuple[str, bytes | pd.DataFrame]]):
-    """Load everything into a fresh in-memory DuckDB, then lock it down: no file or network access."""
     con = duckdb.connect(":memory:")
     taken: set[str] = set()
     errors = []
     for filename, data in sources:
         try:
             frames = frames_from_file(filename, data)
-        except Exception as e:  # noqa: BLE001 - show the visitor which file failed
+        except Exception as e:  # noqa: BLE001
             errors.append(f"**{filename}**: {e}")
             continue
         for raw, df in frames.items():
@@ -175,11 +171,10 @@ def sample_sources() -> list[tuple[str, pd.DataFrame]]:
     return sources
 
 
-# ------------------------------------------------------------------ running a question
+# === JALANIN PERTANYAAN ===
 
 
 def run_sql(con, sql: str) -> pd.DataFrame:
-    """Run on a cursor with a time limit. DuckDB stops a running query when interrupted."""
     cursor = con.cursor()
     timer = threading.Timer(QUERY_TIMEOUT_S, cursor.interrupt)
     timer.start()
@@ -219,7 +214,7 @@ def answer(question_messages: list[dict]) -> dict:
         try:
             df = run_sql(diy["con"], sql)
             break
-        except Exception as e:  # noqa: BLE001 - DuckDB errors go back to the LLM
+        except Exception as e:  # noqa: BLE001
             error = str(e).splitlines()[0][:500]
     else:
         return {"status": "failed", "sql": sql, "content": "Sorry, I couldn't build a working query. Try rephrasing your question."}
@@ -240,7 +235,7 @@ def answer(question_messages: list[dict]) -> dict:
     }
 
 
-# ------------------------------------------------------------------ page
+# === PAGE ===
 
 with st.container(border=True):
     files = st.file_uploader(
@@ -250,11 +245,10 @@ with st.container(border=True):
     )
     c1, c2 = st.columns([1, 1])
     use_files = c1.button("Load my files", type="primary", disabled=not files, icon=":material/upload:", width="stretch")
-    use_sample = c2.button("Or try it with the sample finance data", icon=":material/dataset:", width="stretch")
+    use_sample = c2.button("Use sample data", icon=":material/dataset:", width="stretch")
     st.caption(
-        ":material/lock: Your files stay in this browser session's memory and are gone when you close the tab. "
-        "To write the SQL, the AI only sees table names, column types and 3 sample rows per table; "
-        "to summarise an answer it sees up to 50 result rows."
+        ":material/lock: Files are only kept in this session and gone once you close the tab. "
+        "The AI only sees table names, column types, 3 sample rows per table and max 50 result rows."
     )
 
 if use_files and files:
@@ -262,10 +256,10 @@ if use_files and files:
     if too_big:
         st.error(f"Too big (max {MAX_FILE_MB} MB): {', '.join(too_big)}")
     else:
-        with st.spinner("Loading your files..."):
+        with st.spinner("Loading..."):
             load([(f.name, f.getvalue()) for f in files], ", ".join(f.name for f in files))
 if use_sample:
-    with st.spinner("Loading the sample data..."):
+    with st.spinner("Loading..."):
         try:
             load(sample_sources(), "sample finance data")
         except RuntimeError as e:
@@ -273,7 +267,7 @@ if use_sample:
 
 diy = st.session_state.get("diy")
 if not diy:
-    st.info("Upload a file or load the sample data to start asking questions.", icon=":material/arrow_upward:")
+    st.info("Upload a file or use the sample data first.", icon=":material/arrow_upward:")
     st.stop()
 
 for message in diy["errors"]:
@@ -308,7 +302,7 @@ if question and not out_of_questions():
     with st.chat_message("user"):
         st.markdown(question)
     with st.chat_message("assistant"):
-        with st.spinner("Writing and running the query..."):
+        with st.spinner("Thinking..."):
             reply = {"role": "assistant", **answer(messages)}
         render_assistant(reply, f"diy_{len(messages)}")
     messages.append(reply)

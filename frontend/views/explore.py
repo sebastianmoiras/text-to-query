@@ -12,9 +12,7 @@ sidebar_status()
 
 st.title("Explore the data")
 st.caption(
-    "This is the made-up financial data of a sample company that the chat answers questions about. "
-    "Browse the tables to see what you can ask, sort and search them yourself, or download the whole "
-    "database and try it on **Bring your own data**."
+    "Dummy finance data used by the chat. You can also download it and upload it on **Bring your own data**."
 )
 
 
@@ -59,7 +57,7 @@ def sqlite_bytes(frames: dict[str, pd.DataFrame]) -> bytes:
 
 data = load_dataset()
 if not data:
-    st.error("Couldn't load the sample database right now. Please try again in a moment.")
+    st.error("Failed to load the data, try again.")
     if st.button("Retry"):
         load_dataset.clear()
         st.rerun()
@@ -73,7 +71,7 @@ c1.metric("Tables", len(tables))
 c2.metric("Rows", f"{sum(t['row_count'] for t in tables):,}")
 c3.metric("Currency", data.get("currency", "IDR"))
 
-st.markdown("**Download the whole database**")
+st.markdown("**Download**")
 
 d1, d2, _ = st.columns([1, 1, 1])
 d1.download_button(
@@ -99,7 +97,7 @@ for tab, table in zip(st.tabs([t["name"] for t in tables]), tables):
     with tab:
         df = frames[table["name"]]
         shown = f"all {table['row_count']:,} rows" if len(df) == table["row_count"] else f"the first {len(df):,} of {table['row_count']:,} rows"
-        st.caption(f"`{data['schema']}.{table['name']}`: showing {shown}. Click a column header to sort, or use the search icon above the table.")
+        st.caption(f"`{data['schema']}.{table['name']}`: {shown}")
 
         left, right = st.columns([1, 3])
         with left:

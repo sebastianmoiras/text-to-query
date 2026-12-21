@@ -1,12 +1,3 @@
-"""Load fewshot_500.csv into Postgres (pgvector), replacing what is there.
-
-Run once from the project root, from your laptop:
-    python -m backend.fewshot.seed
-
-It needs write access, so it connects with SUPABASE_ADMIN_URL (the postgres admin user,
-session pooler) and falls back to DATABASE_URL. It also needs OPENAI_API_KEY for the embeddings.
-The read-only app role gets SELECT on this schema from supabase/readonly_role.sql.
-"""
 import csv
 import logging
 import os

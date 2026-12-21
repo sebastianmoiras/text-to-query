@@ -10,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 def retrieve_fewshot(prompt, k: int = 5) -> list[dict]:
-    """Find the k most similar example questions (with their SQL) for the latest user message."""
     question = prompt[-1].content
     if not isinstance(question, str) or not question.strip():
         return []

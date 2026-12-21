@@ -1,12 +1,3 @@
-"""Daily question limits for the public demo, stored in Supabase (see supabase/ratelimit.sql).
-
-The frontend calls this API from Streamlit's servers, so the backend never sees the visitor's
-own IP: the frontend sends a random visitor id kept in the browser in X-Client-Id. Two limits apply:
-- RATE_LIMIT_PER_DAY questions per visitor (default 3)
-- RATE_LIMIT_GLOBAL_PER_DAY questions for everyone together (default 300), a hard cost cap
-  that also holds if someone calls the API directly with made-up client ids.
-If APP_TOKEN is set, requests must send it in X-App-Token (set the same value in the frontend).
-"""
 import hashlib
 import hmac
 import logging
@@ -33,7 +24,7 @@ def _hash(client_id: str) -> str:
 def _hit(key: str, limit: int, consume: bool) -> int:
     with Database().get_engine().connect() as conn:
         with conn.begin():
-            # The app role defaults to read-only transactions; the counter needs a write.
+            # role app defaultnya read only
             conn.exec_driver_sql("SET TRANSACTION READ WRITE")
             return conn.execute(
                 text("SELECT ratelimit.hit(:app, :key, :limit, :consume)"),
@@ -64,7 +55,6 @@ def remaining(key: str) -> int:
 
 
 def consume(key: str) -> int:
-    """Use one question. Returns how many are left, or raises 429."""
     if PER_DAY <= 0:
         return -1
     try:
@@ -83,6 +73,6 @@ def consume(key: str) -> int:
     except HTTPException:
         raise
     except Exception:
-        # Fail closed: an unbounded LLM bill is worse than a paused demo.
+        # kalo error tolak aja, daripada tagihan llm jebol
         logger.exception("Rate limit check failed")
         raise HTTPException(status_code=503, detail="Couldn't check the question limit. Try again shortly.")

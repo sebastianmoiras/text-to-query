@@ -1,10 +1,6 @@
--- Daily question limits for the public demos (Text-to-SQL and DIY RAG share this Supabase project).
--- The app roles may only call ratelimit.hit(); they cannot read the table, so the hashed
--- visitor keys stay out of reach of generated SQL.
---
--- Run once as the postgres admin user (safe to run again):
---   psql "$SUPABASE_ADMIN_URL" -f supabase/ratelimit.sql
--- Run it after readonly_role.sql (texttosql_ro) and diy-rag's setup.sql (diyrag_rw).
+-- limit pertanyaan harian (text-to-sql + diy rag)
+-- role app cuma bisa manggil ratelimit.hit(), ga bisa baca tabelnya
+-- jalanin sekali: psql "$SUPABASE_ADMIN_URL" -f supabase/ratelimit.sql
 
 CREATE SCHEMA IF NOT EXISTS ratelimit;
 REVOKE ALL ON SCHEMA ratelimit FROM PUBLIC;
@@ -19,9 +15,8 @@ CREATE TABLE IF NOT EXISTS ratelimit.usage (
 ALTER TABLE ratelimit.usage ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ratelimit.usage FROM PUBLIC;
 
--- Uses one question if the visitor is under p_limit today. Returns how many are left
--- after this one, or -1 when the limit was already reached (nothing is used then).
--- p_consume = false only reports what is left.
+-- kurangin 1 kalo masih ada sisa, return sisa kuota (-1 kalo udah habis)
+-- p_consume = false buat cek sisa doang
 CREATE OR REPLACE FUNCTION ratelimit.hit(p_app text, p_key text, p_limit integer, p_consume boolean DEFAULT true)
 RETURNS integer
 LANGUAGE plpgsql

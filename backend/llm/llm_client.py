@@ -6,8 +6,7 @@ from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 load_dotenv()
 
-# The fewshot table column is vector(EMBEDDING_DIMENSIONS): changing the model or the
-# dimensions means re-running `python -m backend.fewshot.seed`.
+# kalo ganti model / dimensi, seed ulang: python -m backend.fewshot.seed
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 EMBEDDING_DIMENSIONS = 1536
 
@@ -41,6 +40,5 @@ def _build_embeddings(api_key: str, model: str) -> OpenAIEmbeddings:
 
 @lru_cache(maxsize=2)
 def _build_llm(api_key: str, model: str) -> ChatOpenAI:
-    # temperature=0 so the same question yields the same SQL; timeout/retries so a slow
-    # upstream call fails clearly instead of hanging the request.
+    # temperature 0 biar sql-nya konsisten
     return ChatOpenAI(model=model, api_key=api_key, temperature=0, timeout=60, max_retries=2)

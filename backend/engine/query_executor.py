@@ -33,14 +33,13 @@ _STRING_LITERAL_RE = re.compile(r"'(?:[^']|'')*'")
 _FORBIDDEN_RE = re.compile(
     r"\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|"
     r"execute|vacuum|merge|pg_sleep|pg_read_file|lo_import|dblink|"
-    # DuckDB (bring-your-own-data mode): no file, URL or extension access
+    # duckdb (byod): blok akses file / url / extension
     r"attach|detach|install|load|pragma|export|import|read_\w+|glob|httpfs|sniff_csv)\b",
     re.IGNORECASE,
 )
 
 
 def clean_sql(raw: str) -> str:
-    """Strip markdown fences, comments and the trailing semicolon the LLM may add."""
     sql = (raw or "").strip()
     sql = _FENCE_RE.sub("", sql).strip()
     sql = _BLOCK_COMMENT_RE.sub(" ", sql)
@@ -49,7 +48,6 @@ def clean_sql(raw: str) -> str:
 
 
 def validate_sql(sql: str) -> None:
-    """Application-level guard. The read-only transaction below is the real safety net."""
     if not sql:
         raise InvalidQueryError("Empty query")
 
@@ -92,7 +90,6 @@ def _translate_db_error(error: DBAPIError) -> Exception:
 
 
 def run_query(sql: str) -> tuple[list[dict], bool]:
-    """Run a read-only query. Returns (rows, truncated)."""
     validate_sql(sql)
 
     engine = Database().get_engine()
@@ -100,8 +97,7 @@ def run_query(sql: str) -> tuple[list[dict], bool]:
     try:
         with engine.connect() as conn:
             with conn.begin():
-                # Must be the first statements of the transaction. Works with Supabase's
-                # transaction pooler, unlike passing options=-c ... at connection time.
+                # harus paling awal di transaksi (aman buat transaction pooler)
                 conn.exec_driver_sql("SET TRANSACTION READ ONLY")
                 conn.exec_driver_sql(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}")
 
@@ -132,7 +128,6 @@ NUMBER_SCALES = [
 
 
 def scale_large_numbers(rows: list[dict], currency: str = "IDR") -> list[dict]:
-    """Add helper columns like "amount (IDR billion)" so big amounts are readable in the table."""
     if not rows:
         return rows
 

@@ -1,4 +1,3 @@
-"""Shared helpers for the Text-to-SQL pages: backend calls, the daily question quota and result rendering."""
 import os
 import uuid
 
@@ -12,8 +11,8 @@ REQUEST_TIMEOUT = 120
 MAX_HISTORY = 10
 
 
-# A random id kept in the visitor's browser (localStorage), so a refresh or a new tab doesn't reset
-# their daily question count. On Streamlit Cloud the server can't see visitors' real IPs.
+# id random di localStorage browser biar refresh ga reset kuota
+# (streamlit cloud ga ngasih ip asli visitor)
 _VISITOR_JS = """
 export default function(component) {
     const { setStateValue } = component;
@@ -34,7 +33,6 @@ _visitor_component = st.components.v2.component("t2s_visitor_id", js=_VISITOR_JS
 
 
 def ensure_visitor() -> None:
-    """Mount once per run (from app.py): reads the browser's visitor id into the session."""
     if st.session_state.get("visitor_id"):
         return
     result = _visitor_component(key="t2s_visitor", on_visitor_change=lambda: None, height=0)
@@ -44,7 +42,6 @@ def ensure_visitor() -> None:
 
 
 def client_id() -> str:
-    """Who is asking, so the backend can apply the per-visitor daily limit."""
     if st.session_state.get("visitor_id"):
         return f"visitor:{st.session_state.visitor_id}"
     if "session_client_id" not in st.session_state:
@@ -60,7 +57,6 @@ def headers() -> dict:
 
 
 def api(method: str, path: str, **kwargs) -> tuple[int, dict]:
-    """Call the backend. Returns (status_code, body); status 0 means it couldn't be reached."""
     try:
         response = requests.request(
             method, f"{API_BASE_URL}{path}", headers=headers(), timeout=kwargs.pop("timeout", REQUEST_TIMEOUT), **kwargs
@@ -87,7 +83,7 @@ def backend_healthy() -> bool:
         return False
 
 
-# ------------------------------------------------------------------ daily quota
+# === KUOTA HARIAN ===
 
 
 def refresh_quota() -> bool:
@@ -125,43 +121,40 @@ def sidebar_status() -> None:
         if quota and quota.get("limit", 0) > 0:
             left, limit = quota.get("remaining", 0), quota["limit"]
             st.progress(left / limit, text=f"Questions left today: **{left} / {limit}**")
-            st.caption("Each visitor gets a few free questions a day, shared by both chat pages.")
+            st.caption("Shared by both chat pages.")
 
 
 def quota_reached_notice() -> None:
     st.info(
-        "You've used all your free questions for today. You can still browse the data on "
-        "**Explore the data**, and come back tomorrow for more questions.",
+        "Out of questions for today, come back tomorrow! You can still browse **Explore the data**.",
         icon=":material/hourglass_empty:",
     )
 
 
-# ------------------------------------------------------------------ chat history + results
+# === HISTORY + HASIL ===
 
 
 def history_payload(messages: list[dict]) -> list[dict]:
-    """Only send text to the backend. Tables stay in the UI and out of the LLM prompt."""
     payload = []
     for i, m in enumerate(messages):
         nxt = messages[i + 1] if i + 1 < len(messages) else None
         if m["role"] == "assistant" and m.get("status") != "ok":
-            continue  # error / empty / failed replies are not useful context
+            continue  # skip jawaban error
         if m["role"] == "user" and nxt is not None and nxt.get("status") != "ok":
-            continue  # the question that produced such a reply
+            continue  # skip pertanyaannya juga
         if m.get("content"):
             payload.append({"role": m["role"], "content": m["content"]})
     return payload[-MAX_HISTORY:]
 
 
 def chart_columns(df: pd.DataFrame):
-    """A simple bar chart is only offered for 'one label column + numeric columns' results."""
     if not 2 <= len(df) <= 40:
         return None
     numeric = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     labels = [c for c in df.columns if c not in numeric]
     if not labels or not numeric:
         return None
-    # The auto-scaled "(IDR billion)" helper columns are for reading, chart the raw values.
+    # kolom "(IDR billion)" cuma buat dibaca, chart pake angka asli
     return labels[0], [c for c in numeric if "(IDR" not in c][:3] or numeric[:1]
 
 

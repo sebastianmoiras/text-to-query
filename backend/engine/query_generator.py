@@ -27,10 +27,6 @@ RETRIABLE_ERRORS = (
 
 
 def retrieval(messages, fewshot, max_attempts: int = 3) -> dict:
-    """Generate SQL, run it, and feed database errors back to the LLM (max_attempts times).
-
-    Returns {"sql": str, "rows": list[dict], "truncated": bool}.
-    """
     llm = LLM().get_llm()
 
     db = Database()
